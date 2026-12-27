@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GeoSphere 3D — 全球实况气候模拟与专业地理三维实验室</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container"></div>
+
+      <!-- Top Navigation Bar -->
+      <header class="top-bar glass-panel">
+        <div class="brand">
+          <div class="brand-icon">🌍</div>
+          <div>
+            <h1>GeoSphere 3D</h1>
+            <span class="subtitle" id="live-clock-bar">🕒 本地时间同步中...</span>
+          </div>
+        </div>
+
+        <nav class="mode-tabs" role="tablist">
+          <button class="mode-tab active" data-app-mode="global" role="tab">
+            <span>🌐</span>
+            <span>全球实况气候模拟</span>
+          </button>
+          <button class="mode-tab" data-app-mode="phenomenon" role="tab">
+            <span>🎓</span>
+            <span>地理气候 3D 讲解 (23)</span>
+          </button>
+        </nav>
+
+        <div class="top-actions">
+          <span class="api-badge" id="api-status">⏳ 定位与拉取实况...</span>
+          <button id="btn-cinema" class="icon-btn" title="隐藏/显示两侧面板">🎬 沉浸视图</button>
+          <button id="btn-play-pause" class="icon-btn">⏸ 运行中</button>
+          <button id="btn-reset-cam" class="icon-btn">🎯 重置</button>
+        </div>
+      </header>
+
+      <!-- Left Control Panel -->
+      <aside class="control-panel glass-panel" id="control-panel">
+        <div class="panel-header">
+          <h2 id="panel-title">全球实况控制台</h2>
+          <button id="btn-toggle-panel" class="collapse-btn" title="收起/展开">◀</button>
+        </div>
+
+        <!-- MODE 1: GLOBAL CLIMATE SIMULATOR -->
+        <div class="controls-group" id="controls-global">
+          <div class="control-section">
+            <label class="section-label">演示主线：光 → 风 → 海洋联动</label>
+            <div class="story-pills">
+              <button class="story-btn active" data-story="all">✨ 全要素耦合</button>
+              <button class="story-btn" data-story="light">☀️ 1. 光与温度</button>
+              <button class="story-btn" data-story="wind">💨 2. 风与环流</button>
+              <button class="story-btn" data-story="ocean">🌊 3. 海洋洋流</button>
+            </div>
+          </div>
+
+          <div class="control-section">
+            <div class="label-row">
+              <label class="section-label">太阳直射点 (月份)</label>
+              <div style="display:flex;gap:5px;align-items:center">
+                <span class="val-badge" id="val-month">12月 · 冬至季</span>
+                <button class="mini-link-btn" id="btn-sync-now" title="同步到当前真实本地时间">⏱️ 实时</button>
+              </div>
+            </div>
+            <input type="range" id="ctrl-month" min="1" max="12" step="1" value="12" />
+          </div>
+
+          <div class="control-section">
+            <div class="label-row">
+              <label class="section-label">全球日照时刻 (UTC)</label>
+              <span class="val-badge" id="val-utc">--:-- UTC</span>
+            </div>
+            <input type="range" id="ctrl-utc" min="0" max="23.5" step="0.5" value="11" />
+          </div>
+
+          <div class="control-section">
+            <div class="label-row">
+              <label class="section-label">分类图层 (自动记忆)</label>
+              <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
+                <button class="mini-link-btn active" id="btn-toggle-labels" title="开启/关闭地球上的专业地理名词标注">🏷️ 名词</button>
+                <button class="mini-link-btn" id="btn-reset-layers" title="恢复默认勾选图层">↺ 默认</button>
+              </div>
+            </div>
+
+            <div class="layer-groups">
+              <!-- 1. 光照与温度 -->
+              <details class="layer-group" open>
+                <summary><span>☀️ 光照与温度</span><span class="grp-count" data-grp-count="0"></span></summary>
+                <div class="layer-group-body">
+                  <label class="toggle-item"><input type="checkbox" id="chk-temp" /><span>🌡️ 温度热力涂层</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-solar" /><span>☀️ 太阳短波日照辐射</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-atmos" checked /><span>✨ 瑞利大气散射光晕</span></label>
+                </div>
+              </details>
+
+              <!-- 2. 气压与高低空风场 -->
+              <details class="layer-group" open>
+                <summary><span>💨 气压与高低空风场</span><span class="grp-count" data-grp-count="1"></span></summary>
+                <div class="layer-group-body">
+                  <label class="toggle-item"><input type="checkbox" id="chk-wind-low" checked /><span>🌬️ 近地面低空风 (10m · 14000 稠密流线)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-wind-high" /><span>✈️ 高空风场 (250hPa · 10000 稠密流线)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-wind-vert" /><span>⬆️⬇️ 垂直升降气流 (🔥红橙升 / ❄️冰蓝降 · 闭环)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-isobars" /><span>📈 全球海平面等压线 (4 hPa)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-pressure" /><span>🧭 季节高低气压中心 (H / L)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-cells" /><span>🔁 全球 6 经线三圈环流立体架构</span></label>
+                </div>
+              </details>
+
+              <!-- 3. 海洋与洋流 -->
+              <details class="layer-group" open>
+                <summary><span>🌊 海洋与洋流</span><span class="grp-count" data-grp-count="2"></span></summary>
+                <div class="layer-group-body">
+                  <label class="toggle-item"><input type="checkbox" id="chk-ocean" checked /><span>🌊 洋流动态波纹贴图层 (暖红/寒蓝海面水纹)</span></label>
+                </div>
+              </details>
+
+              <!-- 4. 水汽、云系与实况天气 -->
+              <details class="layer-group" open>
+                <summary><span>🌧️ 水汽、云系与实况天气</span><span class="grp-count" data-grp-count="3"></span></summary>
+                <div class="layer-group-body">
+                  <label class="toggle-item"><input type="checkbox" id="chk-humidity" /><span>💧 全球相对湿度与水汽</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-clouds" checked /><span>☁️ 全球 4K 卫星云系</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-stations" /><span>📍 关键站点与本地天气标牌 (25站)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-weather-fx" checked /><span>🌧️ 实时局地 3D 天气 (雨/雪/雷暴/雾)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-typhoon-demo" /><span id="lbl-typhoon-status">🌀 模拟真实比例台风 (当前无活跃台风)</span></label>
+                </div>
+              </details>
+
+              <!-- 5. 星空与星座 -->
+              <details class="layer-group">
+                <summary><span>🌌 星空与星座 (J2000 天球)</span><span class="grp-count" data-grp-count="4"></span></summary>
+                <div class="layer-group-body">
+                  <label class="toggle-item"><input type="checkbox" id="chk-stars" checked /><span>🌌 真实星表与银河带</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-constellations" /><span>✨ 25 大知名星座连线</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-constellation-art" /><span>🎨 星座形象示意图 (古典星图绘)</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-asterisms" /><span>⭐ 著名亮星与冬/夏季大三角</span></label>
+                  <label class="toggle-item"><input type="checkbox" id="chk-ecliptic" /><span>🟡 黄道面 (23.44°) 与天球网格</span></label>
+                  <select id="select-constellation" class="station-select" style="margin-top:4px"></select>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div class="control-section">
+            <div class="label-row">
+              <label class="section-label">本地位置与全球观测站</label>
+              <button class="mini-link-btn" id="btn-refresh-live">🔄 刷新</button>
+            </div>
+            <select id="select-station" class="station-select"></select>
+          </div>
+        </div>
+
+        <!-- MODE 2: 3-LEVEL CURRICULUM TREE (23 SCENES) -->
+        <div class="controls-group hidden" id="controls-phenomenon">
+          <div class="control-section" style="margin-bottom:8px">
+            <input type="text" id="phenom-search" class="search-input" placeholder="🔍 搜索 23 个 3D 场景 (如: 副高, 西风, 南北台风)..." />
+          </div>
+
+          <div class="control-section">
+            <div class="label-row">
+              <label class="section-label">地理气候目录 (领域 → 专题)</label>
+              <div style="display:flex;gap:5px;align-items:center;flex-shrink:0">
+                <button class="mini-link-btn" id="btn-toggle-all-tree" title="全部展开/折叠目录">展开全部</button>
+                <span class="val-badge" id="phenom-count-badge">23 专题</span>
+              </div>
+            </div>
+            <div class="tree-container" id="phenom-tree"></div>
+          </div>
+
+          <!-- Dynamic Per-Scene Interactive Controls -->
+          <div id="phenom-dynamic-controls"></div>
+        </div>
+      </aside>
+
+      <!-- Right Telemetry & Multi-Tier Explanation Panel -->
+      <aside class="telemetry-panel glass-panel" id="telemetry-panel">
+        <div class="station-header">
+          <span class="station-name" id="hud-title">正在定位本地位置...</span>
+          <span class="station-meta" id="hud-subtitle">同步实时本地时间与气象数据</span>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="metric-card">
+            <span class="metric-label" id="lbl-m1">实况天气/气温</span>
+            <span class="metric-value" id="val-m1">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label" id="lbl-m2">相对湿度</span>
+            <span class="metric-value" id="val-m2">-- %</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label" id="lbl-m3">海平面气压</span>
+            <span class="metric-value" id="val-m3">-- hPa</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label" id="lbl-m4">风向 / 风速</span>
+            <span class="metric-value" id="val-m4">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label" id="lbl-m5">太阳短波辐射</span>
+            <span class="metric-value" id="val-m5">-- W/m²</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label" id="lbl-m6">气候带 / 风带</span>
+            <span class="metric-value small" id="val-m6">--</span>
+          </div>
+        </div>
+
+        <!-- Global Mode: Live Active Weather Feed + Principle -->
+        <div id="global-live-box" class="principle-box">
+          <div class="principle-header">
+            <span class="badge-dot"></span>
+            <strong id="principle-title">光 → 风 → 海洋 全要素耦合</strong>
+          </div>
+          <p id="principle-desc">
+            太阳辐射随纬度与季节变化造成地表受热不均（光/热），气压梯度力与科氏力驱动三圈环流、盛行西风带与季风（风），盛行风驱动表层洋流并调节沿岸气候（海洋）。
+          </p>
+          <div id="active-terms-box" class="active-terms-box"></div>
+          <div id="live-weather-summary" class="live-weather-summary"></div>
+        </div>
+
+        <!-- Phenomenon Mode: Structured Multi-Level Explanation Accordion -->
+        <div id="phenom-tiers-box" class="tiers-box hidden"></div>
+      </aside>
+
+      <!-- Bottom Legend & Interaction Hint -->
+      <div class="bottom-bar glass-panel" id="bottom-bar">
+        <div class="legend-strip" id="legend-strip">
+          <span class="legend-chip"><i class="dot" style="background:#ff5e2b"></i>暖流/上升</span>
+          <span class="legend-chip"><i class="dot" style="background:#00e5ff"></i>寒流/下沉</span>
+          <span class="legend-chip"><i class="dot" style="background:#5eead4"></i>低空风(10m)</span>
+          <span class="legend-chip"><i class="dot" style="background:#e879f9"></i>高空风(250hPa)</span>
+        </div>
+        <span class="hint-sep">|</span>
+        <span class="hint-text">🖱️ 拖拽旋转 · 滚轮缩放 · 点击地球任意经纬度查询实时天气</span>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
