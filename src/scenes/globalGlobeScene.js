@@ -140,7 +140,7 @@ export class GlobalGlobeScene {
     this.pressureCenters = getSeasonalPressureCenters(this.state.month);
 
     this.oceanMask = new OceanMaskSampler();
-    this.oceanMask.load('/textures/earth_specular.jpg').then(() => {
+    this.oceanMask.load('textures/earth_specular.jpg').then(() => {
       this.rebuildOceanFlowMap();
     });
 
@@ -365,11 +365,11 @@ export class GlobalGlobeScene {
       return t;
     };
 
-    const dayMap = loadTex('/textures/earth_day_4096.jpg', true);
-    const nightMap = loadTex('/textures/earth_night_4096.jpg', true);
-    const normalMap = loadTex('/textures/earth_normal.jpg', false);
-    const specMap = loadTex('/textures/earth_specular.jpg', false);
-    const brcMap = loadTex('/textures/earth_brc_4096.jpg', false);
+    const dayMap = loadTex('textures/earth_day_4096.jpg', true);
+    const nightMap = loadTex('textures/earth_night_4096.jpg', true);
+    const normalMap = loadTex('textures/earth_normal.jpg', false);
+    const specMap = loadTex('textures/earth_specular.jpg', false);
+    const brcMap = loadTex('textures/earth_brc_4096.jpg', false);
     this.specMapTex = specMap;
 
     this.earthMat = createCinematicEarthMaterial({ dayMap, nightMap, normalMap, specMap, brcMap });

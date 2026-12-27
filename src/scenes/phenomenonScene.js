@@ -361,7 +361,7 @@ export class PhenomenonScene {
     this.group.add(moonArcLine);
 
     // High-Resolution 3D Textured Moon + Silvery Halo + Live Label
-    const moonTex = this.texLoader.load('/textures/moon_1024.jpg');
+    const moonTex = this.texLoader.load('textures/moon_1024.jpg');
     moonTex.colorSpace = THREE.SRGBColorSpace;
     const bayMoonGroup = new THREE.Group();
     const bayMoonMesh = new THREE.Mesh(
@@ -518,9 +518,9 @@ export class PhenomenonScene {
     this.group.add(new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.14 })));
 
     // 4K Textured Earth (clearly visible through crystal-clear tidal bulge!)
-    const dayTex = this.texLoader.load('/textures/earth_day_4096.jpg');
+    const dayTex = this.texLoader.load('textures/earth_day_4096.jpg');
     dayTex.colorSpace = THREE.SRGBColorSpace;
-    const normTex = this.texLoader.load('/textures/earth_normal.jpg');
+    const normTex = this.texLoader.load('textures/earth_normal.jpg');
     const earth = new THREE.Mesh(
       new THREE.SphereGeometry(2.15, 64, 48),
       new THREE.MeshStandardMaterial({
@@ -584,7 +584,7 @@ export class PhenomenonScene {
     }
     this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(orbitPts), new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.5 })));
 
-    const moonTex = this.texLoader.load('/textures/moon_1024.jpg');
+    const moonTex = this.texLoader.load('textures/moon_1024.jpg');
     moonTex.colorSpace = THREE.SRGBColorSpace;
     const moon = new THREE.Group();
     const moonSphere = new THREE.Mesh(

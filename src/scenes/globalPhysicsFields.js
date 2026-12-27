@@ -14,7 +14,7 @@ export class OceanMaskSampler {
     this.data = null;
   }
 
-  load(url = '/textures/earth_specular.jpg') {
+  load(url = 'textures/earth_specular.jpg') {
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';

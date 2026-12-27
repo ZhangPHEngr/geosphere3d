@@ -4,6 +4,13 @@
 
 ---
 
+## 在线访问入口 (Live Demo)
+
+- **GitHub Pages 主站（推荐，不限流量）**：https://zhangphengr.github.io/geosphere3d/
+- **ngrok 镜像入口**：https://guidable-heat-aside.ngrok-free.dev/ （首次浏览器访问点击 `Visit Site` 即可进入）
+
+---
+
 ## 界面效果预览 (Screenshots)
 
 ### 模式一：全球实况气候模拟
