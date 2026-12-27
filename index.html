@@ -2,7 +2,9 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#040710" />
     <title>GeoSphere 3D — 全球实况气候模拟与专业地理三维实验室</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -39,11 +41,15 @@
         </div>
       </header>
 
-      <!-- Left Control Panel -->
+      <!-- Left Control Panel (Desktop sidebar / Mobile slide-up sheet) -->
       <aside class="control-panel glass-panel" id="control-panel">
+        <div class="mobile-sheet-handle" data-close-sheets><span></span></div>
         <div class="panel-header">
           <h2 id="panel-title">全球实况控制台</h2>
-          <button id="btn-toggle-panel" class="collapse-btn" title="收起/展开">◀</button>
+          <div style="display:flex;gap:5px;align-items:center">
+            <button id="btn-toggle-panel" class="collapse-btn desktop-only-btn" title="收起/展开">◀</button>
+            <button class="collapse-btn mobile-close-btn" data-close-sheets title="关闭面板">✕</button>
+          </div>
         </div>
 
         <!-- MODE 1: GLOBAL CLIMATE SIMULATOR -->
@@ -176,8 +182,13 @@
         </div>
       </aside>
 
-      <!-- Right Telemetry & Multi-Tier Explanation Panel -->
+      <!-- Right Telemetry & Multi-Tier Explanation Panel (Desktop sidebar / Mobile slide-up sheet) -->
       <aside class="telemetry-panel glass-panel" id="telemetry-panel">
+        <div class="mobile-sheet-handle" data-close-sheets><span></span></div>
+        <div class="mobile-sheet-topbar">
+          <span class="mobile-sheet-title" id="mobile-telemetry-title">📊 实况气象与原理</span>
+          <button class="collapse-btn mobile-close-btn" data-close-sheets title="关闭面板">✕</button>
+        </div>
         <div class="station-header">
           <span class="station-name" id="hud-title">正在定位本地位置...</span>
           <span class="station-meta" id="hud-subtitle">同步实时本地时间与气象数据</span>
@@ -238,6 +249,25 @@
         <span class="hint-sep">|</span>
         <span class="hint-text">🖱️ 拖拽旋转 · 滚轮缩放 · 点击地球任意经纬度查询实时天气</span>
       </div>
+
+      <!-- Mobile Quick Tap Weather Toast (shown on tap when sheets are closed) -->
+      <button class="mobile-tap-toast glass-panel hidden" id="mobile-tap-toast" type="button"></button>
+
+      <!-- Mobile Bottom Navigation Dock (visible only on <= 860px screens) -->
+      <nav class="mobile-dock glass-panel" id="mobile-dock" aria-label="移动端快捷控制">
+        <button class="mobile-dock-btn" id="btn-mobile-controls" type="button">
+          <span>🎛️</span>
+          <span id="lbl-mobile-controls">图层与控制</span>
+        </button>
+        <button class="mobile-dock-btn" id="btn-mobile-telemetry" type="button">
+          <span>📊</span>
+          <span id="lbl-mobile-telemetry">实况与原理</span>
+        </button>
+        <button class="mobile-dock-btn active" id="btn-mobile-quick" type="button">
+          <span id="ico-mobile-quick">🏷️</span>
+          <span id="lbl-mobile-quick">名词</span>
+        </button>
+      </nav>
     </div>
 
     <script type="module" src="/src/main.js"></script>

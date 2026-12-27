@@ -72,6 +72,7 @@ export class GlobalGlobeScene {
   constructor(scene, camera) {
     this.scene = scene;
     this.camera = camera;
+    this.isMobile = typeof window !== 'undefined' && (window.innerWidth <= 860 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
     this.group = new THREE.Group();
     this.scene.add(this.group);
 
@@ -225,6 +226,8 @@ export class GlobalGlobeScene {
       layerGroup,
       kind,
       priority,
+      baseScaleX: sprite.scale.x,
+      baseScaleY: sprite.scale.y,
       worldPos: new THREE.Vector3(),
       isStationLocal: kind === 'local'
     });
@@ -518,8 +521,8 @@ export class GlobalGlobeScene {
      ========================================================= */
   buildLowAltitudeWindStreamlines() {
     this.lastLutTime = -999;
-    this.windLowCount = 14000;
-    this.windLowSteps = 13; // 182,000 dense flowing fluid segments!
+    this.windLowCount = this.isMobile ? 6500 : 14000;
+    this.windLowSteps = this.isMobile ? 11 : 13; // 182,000 desktop / 71,500 mobile dense fluid segments!
     const totalVerts = this.windLowCount * this.windLowSteps * 2;
     const positions = new Float32Array(totalVerts * 3);
     const colors = new Float32Array(totalVerts * 3);
@@ -563,8 +566,8 @@ export class GlobalGlobeScene {
      LAYER 3: 250 hPa HIGH-ALTITUDE FULL-GLOBE WINDS — 10,000 ULTRA-DENSE RIBBONS
      ========================================================= */
   buildHighAltitudeJetStreamlines() {
-    this.windHighCount = 10000;
-    this.windHighSteps = 13; // 130,000 full-globe high-altitude ribbons!
+    this.windHighCount = this.isMobile ? 4800 : 10000;
+    this.windHighSteps = this.isMobile ? 11 : 13; // 130,000 desktop / 52,800 mobile full-globe upper ribbons!
     const totalVerts = this.windHighCount * this.windHighSteps * 2;
     const positions = new Float32Array(totalVerts * 3);
     const colors = new Float32Array(totalVerts * 3);
@@ -623,8 +626,8 @@ export class GlobalGlobeScene {
 
   buildVerticalWindStreamlines() {
     this.windVertGroup = new THREE.Group();
-    this.windVertCount = 6500;
-    this.windVertSteps = 18; // 117,000 vivid 3D curved vertical-to-horizontal loop segments!
+    this.windVertCount = this.isMobile ? 3000 : 6500;
+    this.windVertSteps = this.isMobile ? 14 : 18; // 117,000 desktop / 42,000 mobile vivid 3D curved vertical loop segments!
     const totalVerts = this.windVertCount * this.windVertSteps * 2;
     const positions = new Float32Array(totalVerts * 3);
     const colors = new Float32Array(totalVerts * 3);
@@ -674,8 +677,8 @@ export class GlobalGlobeScene {
     );
     this.windVertGroup.add(this.windVertLines);
 
-    // 600 Sleek Luminous 3D Directional Velocity Darts (300 Fiery Red-Orange UP + 300 Electric Ice-Blue DOWN!)
-    this.vertConeCount = 600;
+    // 600 Desktop / 320 Mobile Sleek Luminous 3D Directional Velocity Darts
+    this.vertConeCount = this.isMobile ? 320 : 600;
     const coneGeo = new THREE.ConeGeometry(0.028, 0.175, 6);
     const coneMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -1146,7 +1149,9 @@ export class GlobalGlobeScene {
 
   focusOnConstellation(constellationId) {
     if (!this.celestial) return false;
-    const pos = this.celestial.getCameraPosForConstellation(constellationId, 24.0);
+    const aspect = this.camera.aspect || 1.5;
+    const dist = aspect < 0.85 ? 36.0 : 24.0;
+    const pos = this.celestial.getCameraPosForConstellation(constellationId, dist);
     if (!pos) return false;
     this.camera.position.copy(pos);
     this.camera.lookAt(0, 0, 0);
@@ -1609,6 +1614,11 @@ export class GlobalGlobeScene {
     const candidates = [];
     const lblEnabled = this.state.showLayerLabels;
 
+    const aspect = this.camera.aspect || 1.5;
+    const isNarrow = aspect < 0.9;
+    const maxNx = isNarrow ? 0.78 : 0.88;
+    const maxNy = isNarrow ? 0.72 : 0.86;
+
     for (const node of this.globeLabelNodes) {
       // Skip immediately if parent layer or global label toggle is off
       if (!node.layerGroup.visible || (!lblEnabled && !node.isStationLocal)) {
@@ -1623,7 +1633,7 @@ export class GlobalGlobeScene {
         continue;
       }
       this.tmpProj.copy(node.worldPos).project(this.camera);
-      if (this.tmpProj.z > 1.0 || Math.abs(this.tmpProj.x) > 0.88 || Math.abs(this.tmpProj.y) > 0.86) {
+      if (this.tmpProj.z > 1.0 || Math.abs(this.tmpProj.x) > maxNx || Math.abs(this.tmpProj.y) > maxNy) {
         node.pinGroup.visible = false;
         continue;
       }
@@ -1634,10 +1644,14 @@ export class GlobalGlobeScene {
     candidates.sort((a, b) => (b.node.priority - a.node.priority) * 1.4 + (b.facing - a.facing));
 
     const placed = [];
-    // Adaptive footprint in NDC coordinates (zooming in reveals even more fine local terms!)
+    // Adaptive footprint & scale in NDC coordinates (keeps labels crisp and legible on portrait phones too!)
     const camDist = this.camera.position.length();
-    const boxHalfW = THREE.MathUtils.clamp(0.22 * (14.5 / Math.max(7.5, camDist)), 0.13, 0.23);
-    const boxHalfH = THREE.MathUtils.clamp(0.082 * (14.5 / Math.max(7.5, camDist)), 0.052, 0.088);
+    const labelScaleBoost = isNarrow ? THREE.MathUtils.clamp(camDist / 16.5, 1.0, 1.72) : 1.0;
+    const baseW = THREE.MathUtils.clamp(0.22 * (14.5 / Math.max(7.5, camDist)), 0.13, 0.23);
+    const boxHalfW = isNarrow ? THREE.MathUtils.clamp(baseW * labelScaleBoost * (1.75 / Math.max(0.45, aspect)), 0.42, 0.84) : baseW;
+    const boxHalfH = isNarrow
+      ? THREE.MathUtils.clamp(0.088 * labelScaleBoost * (14.5 / Math.max(7.5, camDist)), 0.095, 0.14)
+      : THREE.MathUtils.clamp(0.082 * (14.5 / Math.max(7.5, camDist)), 0.052, 0.088);
 
     for (const c of candidates) {
       let overlaps = false;
@@ -1651,6 +1665,7 @@ export class GlobalGlobeScene {
         c.node.pinGroup.visible = false;
       } else {
         c.node.pinGroup.visible = true;
+        c.node.sprite.scale.set(c.node.baseScaleX * labelScaleBoost, c.node.baseScaleY * labelScaleBoost, 1);
         const alpha = THREE.MathUtils.smoothstep(c.facing, 0.36, 0.56);
         c.node.sprite.material.opacity = alpha;
         c.node.stemMat.opacity = alpha * 0.65;

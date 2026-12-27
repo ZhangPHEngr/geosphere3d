@@ -36,26 +36,52 @@ const STORY_EXPLANATIONS = {
   }
 };
 
-// High-Detail Renderer + ACES Filmic Tone Mapping + Selective Bloom
+// Mobile & Portrait Viewport Helpers
+function isMobileLayout() {
+  return window.innerWidth <= 860;
+}
+
+function getPortraitScale() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  return aspect < 0.95 ? THREE.MathUtils.clamp(0.95 / Math.max(0.45, aspect), 1.0, 1.94) : 1.0;
+}
+
+function getResponsiveGlobeDist(base = 15.8) {
+  return base * getPortraitScale();
+}
+
+function applyPhenomenonCamera(cam) {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const scale = aspect < 0.95 ? THREE.MathUtils.clamp(0.86 / Math.max(0.45, aspect), 1.0, 1.62) : 1.0;
+  const tx = cam.target[0], ty = cam.target[1], tz = cam.target[2];
+  const dx = cam.pos[0] - tx, dy = cam.pos[1] - ty, dz = cam.pos[2] - tz;
+  camera.position.set(tx + dx * scale, ty + dy * scale, tz + dz * scale);
+  controls.target.set(tx, ty, tz);
+}
+
+// High-Detail Renderer + ACES Filmic Tone Mapping + Selective Bloom (Adaptive DPR for Mobile GPU!)
 const container = document.getElementById('canvas-container');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileLayout() ? 1.5 : 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+renderer.domElement.style.touchAction = 'none';
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040710);
 
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 360);
-camera.position.set(-8.5, 6.2, 12.2);
+const initAspect = window.innerWidth / Math.max(1, window.innerHeight);
+const camera = new THREE.PerspectiveCamera(initAspect < 0.85 ? 50 : 42, initAspect, 0.1, 360);
+camera.position.set(-8.5, 6.2, 12.2).multiplyScalar(getPortraitScale());
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.minDistance = 6.2;
-controls.maxDistance = 64;
+controls.rotateSpeed = isMobileLayout() ? 0.85 : 1.0;
+controls.minDistance = isMobileLayout() ? 7.6 : 6.2;
+controls.maxDistance = isMobileLayout() ? 92 : 64;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -65,6 +91,8 @@ composer.addPass(new OutputPass());
 
 let appMode = 'global';
 let isRunning = true;
+let activeMobileSheet = null; // null | 'controls' | 'telemetry'
+let tapToastTimer = null;
 let stationsData = [];
 let activeCyclones = [];
 let searchQuery = '';
@@ -108,6 +136,68 @@ function updateRealTimeUI(syncSliders = false) {
 updateRealTimeUI(true);
 setInterval(() => updateRealTimeUI(false), 15000);
 
+// Mobile Slide-Up Bottom Sheet Controller & Tap Toast
+function openMobileSheet(which) {
+  activeMobileSheet = which;
+  const ctrl = document.getElementById('control-panel');
+  const tele = document.getElementById('telemetry-panel');
+  const btnCtrl = document.getElementById('btn-mobile-controls');
+  const btnTele = document.getElementById('btn-mobile-telemetry');
+  const botBar = document.getElementById('bottom-bar');
+
+  ctrl.classList.toggle('mobile-open', which === 'controls');
+  tele.classList.toggle('mobile-open', which === 'telemetry');
+  if (btnCtrl) btnCtrl.classList.toggle('active', which === 'controls');
+  if (btnTele) btnTele.classList.toggle('active', which === 'telemetry');
+  if (botBar) botBar.classList.toggle('sheet-active', which !== null);
+  if (which !== null) hideMobileToast();
+}
+
+function syncMobileDockLabels() {
+  const lblCtrl = document.getElementById('lbl-mobile-controls');
+  const lblTele = document.getElementById('lbl-mobile-telemetry');
+  const icoQuick = document.getElementById('ico-mobile-quick');
+  const lblQuick = document.getElementById('lbl-mobile-quick');
+  const btnQuick = document.getElementById('btn-mobile-quick');
+  const teleTitle = document.getElementById('mobile-telemetry-title');
+  if (!lblCtrl) return;
+
+  if (appMode === 'global') {
+    lblCtrl.textContent = '图层与控制';
+    lblTele.textContent = '实况与原理';
+    icoQuick.textContent = '🏷️';
+    lblQuick.textContent = layerLabelsEnabled ? '名词:开' : '名词:关';
+    btnQuick.classList.toggle('active', layerLabelsEnabled);
+    if (teleTitle) teleTitle.textContent = '📊 实况气象与原理';
+  } else {
+    lblCtrl.textContent = '23场景/参数';
+    lblTele.textContent = '原理与数据';
+    icoQuick.textContent = '🎯';
+    lblQuick.textContent = '居中视角';
+    btnQuick.classList.remove('active');
+    if (teleTitle) teleTitle.textContent = '📖 地理气候多级讲解';
+  }
+}
+
+function hideMobileToast() {
+  const toast = document.getElementById('mobile-tap-toast');
+  if (toast) toast.classList.add('hidden');
+  if (tapToastTimer) {
+    clearTimeout(tapToastTimer);
+    tapToastTimer = null;
+  }
+}
+
+function showMobileTapToast(text) {
+  if (!isMobileLayout() || activeMobileSheet !== null) return;
+  const toast = document.getElementById('mobile-tap-toast');
+  if (!toast) return;
+  toast.innerHTML = `<span>${text}</span><span style="color:#38bdf8;font-weight:600;flex-shrink:0">详情 ▸</span>`;
+  toast.classList.remove('hidden');
+  if (tapToastTimer) clearTimeout(tapToastTimer);
+  tapToastTimer = setTimeout(hideMobileToast, 5500);
+}
+
 // Raycaster for globe click sampling
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -118,8 +208,15 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 
 renderer.domElement.addEventListener('pointerup', async (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
+
+  // Tapping the 3D canvas while a mobile sheet is open dismisses the sheet smoothly!
+  if (isMobileLayout() && activeMobileSheet !== null) {
+    openMobileSheet(null);
+    return;
+  }
+
   if (appMode !== 'global') return;
-  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
 
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -131,15 +228,19 @@ renderer.domElement.addEventListener('pointerup', async (e) => {
   if (hit.type === 'station') {
     updateStationHUD(hit.station);
     document.getElementById('select-station').value = hit.station.id;
+    showMobileTapToast(`${hit.station.name} · ${hit.station.weather?.icon ?? ''} ${hit.station.temp}°C ${hit.station.weather?.label ?? ''}`);
   } else if (hit.type === 'point') {
     document.getElementById('hud-title').textContent = '正在实时采样该坐标...';
     document.getElementById('hud-subtitle').textContent = `${hit.lat.toFixed(2)}°, ${hit.lon.toFixed(2)}°`;
+    showMobileTapToast(`⏳ 正在采样 ${Math.abs(hit.lat).toFixed(1)}°${hit.lat >= 0 ? 'N' : 'S'}, ${Math.abs(hit.lon).toFixed(1)}°${hit.lon >= 0 ? 'E' : 'W'}...`);
     const ptData = await fetchPointClimate(hit.lat, hit.lon);
-    updateStationHUD({
+    const ptObj = {
       name: '地球实时采样点',
       en: `${Math.abs(hit.lat).toFixed(1)}°${hit.lat >= 0 ? 'N' : 'S'}, ${Math.abs(hit.lon).toFixed(1)}°${hit.lon >= 0 ? 'E' : 'W'}`,
       ...ptData
-    });
+    };
+    updateStationHUD(ptObj);
+    showMobileTapToast(`📍 ${ptObj.en} · ${ptObj.weather?.icon ?? ''} ${ptObj.temp}°C ${ptObj.weather?.label ?? ''}`);
   }
 });
 
@@ -300,12 +401,11 @@ function renderMultiTierExplanation(meta) {
 function selectPhenomenon(id) {
   if (!phenomScene) phenomScene = new PhenomenonScene(scene, camera);
   phenomScene.loadScenario(id);
-  const cam = phenomScene.getRecommendedCamera();
-  camera.position.set(...cam.pos);
-  controls.target.set(...cam.target);
+  applyPhenomenonCamera(phenomScene.getRecommendedCamera());
   renderCurriculumTree();
   renderDynamicSubControls(id);
   updatePhenomenonHUD();
+  if (isMobileLayout()) openMobileSheet(null);
 }
 
 function renderDynamicSubControls(id) {
@@ -437,9 +537,7 @@ function renderDynamicSubControls(id) {
       else if (btn.dataset.bool) val = val === 'true';
       phenomScene.setParams({ [key]: val });
       if (key === 'tideView') {
-        const cam = phenomScene.getRecommendedCamera();
-        camera.position.set(...cam.pos);
-        controls.target.set(...cam.target);
+        applyPhenomenonCamera(phenomScene.getRecommendedCamera());
       }
       renderDynamicSubControls(id);
       updatePhenomenonHUD();
@@ -623,7 +721,7 @@ async function loadLiveClimateData() {
   if (stationsData.length > 0 && appMode === 'global') {
     // Focus directly on user's LOCAL location!
     updateStationHUD(stationsData[0]);
-    globeScene.focusOnLatLon(stationsData[0].lat, stationsData[0].lon, 15.8);
+    globeScene.focusOnLatLon(stationsData[0].lat, stationsData[0].lon, getResponsiveGlobeDist(15.8));
   }
 }
 
@@ -644,11 +742,11 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
       document.getElementById('panel-title').textContent = '全球实况控制台';
       globeScene.group.visible = true;
       if (phenomScene) phenomScene.group.visible = false;
-      controls.minDistance = 6.2;
-      controls.maxDistance = 64;
+      controls.minDistance = isMobileLayout() ? 7.6 : 6.2;
+      controls.maxDistance = isMobileLayout() ? 92 : 64;
       if (stationsData.length) {
         updateStationHUD(stationsData[0]);
-        globeScene.focusOnLatLon(stationsData[0].lat, stationsData[0].lon, 15.8);
+        globeScene.focusOnLatLon(stationsData[0].lat, stationsData[0].lon, getResponsiveGlobeDist(15.8));
       }
       controls.target.set(0, 0, 0);
     } else {
@@ -663,15 +761,16 @@ document.querySelectorAll('.mode-tab').forEach((btn) => {
       if (!phenomScene) phenomScene = new PhenomenonScene(scene, camera);
       phenomScene.group.visible = true;
       controls.minDistance = 4.5;
-      controls.maxDistance = 36;
-      const cam = phenomScene.getRecommendedCamera();
-      camera.position.set(...cam.pos);
-      controls.target.set(...cam.target);
+      controls.maxDistance = isMobileLayout() ? 58 : 36;
+      applyPhenomenonCamera(phenomScene.getRecommendedCamera());
       lastRenderedTierId = null;
       renderCurriculumTree();
       renderDynamicSubControls(phenomScene.currentId);
       updatePhenomenonHUD();
     }
+    hideMobileToast();
+    if (isMobileLayout()) openMobileSheet(null);
+    syncMobileDockLabels();
   });
 });
 
@@ -770,9 +869,11 @@ function updateActiveLayerGlossary(stateObj) {
 
 function updateLabelToggleBtn() {
   const btn = document.getElementById('btn-toggle-labels');
-  if (!btn) return;
-  btn.classList.toggle('active', layerLabelsEnabled);
-  btn.textContent = layerLabelsEnabled ? '🏷️ 名词' : '🏷️ 已隐';
+  if (btn) {
+    btn.classList.toggle('active', layerLabelsEnabled);
+    btn.textContent = layerLabelsEnabled ? '🏷️ 名词' : '🏷️ 已隐';
+  }
+  syncMobileDockLabels();
 }
 
 function saveLayersToCache(stateObj) {
@@ -900,6 +1001,7 @@ constSelect.addEventListener('change', (e) => {
   syncAllCheckboxesToGlobe();
   globeScene.focusOnConstellation(cid);
   controls.target.set(0, 0, 0);
+  if (isMobileLayout()) openMobileSheet(null);
 });
 
 document.getElementById('ctrl-month').addEventListener('input', (e) => {
@@ -918,10 +1020,35 @@ document.getElementById('select-station').addEventListener('change', (e) => {
   const s = stationsData.find((st) => st.id === e.target.value);
   if (s) {
     updateStationHUD(s);
-    globeScene.focusOnLatLon(s.lat, s.lon, 15.8);
+    globeScene.focusOnLatLon(s.lat, s.lon, getResponsiveGlobeDist(15.8));
+    if (isMobileLayout()) openMobileSheet(null);
   }
 });
 document.getElementById('btn-refresh-live').addEventListener('click', loadLiveClimateData);
+
+// Mobile Bottom Dock & Sheet Event Listeners
+document.getElementById('btn-mobile-controls')?.addEventListener('click', () => {
+  openMobileSheet(activeMobileSheet === 'controls' ? null : 'controls');
+});
+document.getElementById('btn-mobile-telemetry')?.addEventListener('click', () => {
+  openMobileSheet(activeMobileSheet === 'telemetry' ? null : 'telemetry');
+});
+document.getElementById('btn-mobile-quick')?.addEventListener('click', () => {
+  if (appMode === 'global') {
+    layerLabelsEnabled = !layerLabelsEnabled;
+    updateLabelToggleBtn();
+    syncAllCheckboxesToGlobe();
+  } else if (phenomScene) {
+    applyPhenomenonCamera(phenomScene.getRecommendedCamera());
+  }
+});
+document.querySelectorAll('[data-close-sheets]').forEach((el) => {
+  el.addEventListener('click', () => openMobileSheet(null));
+});
+document.getElementById('mobile-tap-toast')?.addEventListener('click', () => {
+  openMobileSheet('telemetry');
+});
+syncMobileDockLabels();
 
 // Cinema Mode & Utility Controls
 let cinemaMode = false;
@@ -937,13 +1064,11 @@ document.getElementById('btn-play-pause').addEventListener('click', (e) => {
 });
 document.getElementById('btn-reset-cam').addEventListener('click', () => {
   if (appMode === 'global') {
-    if (stationsData.length) globeScene.focusOnLatLon(stationsData[0].lat, stationsData[0].lon, 15.8);
-    else camera.position.set(-8.5, 6.2, 12.2);
+    if (stationsData.length) globeScene.focusOnLatLon(stationsData[0].lat, stationsData[0].lon, getResponsiveGlobeDist(15.8));
+    else camera.position.set(-8.5, 6.2, 12.2).multiplyScalar(getPortraitScale());
     controls.target.set(0, 0, 0);
   } else if (phenomScene) {
-    const cam = phenomScene.getRecommendedCamera();
-    camera.position.set(...cam.pos);
-    controls.target.set(...cam.target);
+    applyPhenomenonCamera(phenomScene.getRecommendedCamera());
   }
 });
 document.getElementById('btn-toggle-panel').addEventListener('click', () => {
@@ -952,12 +1077,25 @@ document.getElementById('btn-toggle-panel').addEventListener('click', () => {
   document.getElementById('btn-toggle-panel').textContent = p.classList.contains('collapsed') ? '▶' : '◀';
 });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function handleViewportResize() {
+  const w = window.innerWidth;
+  const h = Math.max(1, window.innerHeight);
+  const aspect = w / h;
+  camera.fov = aspect < 0.85 ? 50 : 42;
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileLayout() ? 1.5 : 2));
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  controls.rotateSpeed = isMobileLayout() ? 0.85 : 1.0;
+  controls.maxDistance = appMode === 'global' ? (isMobileLayout() ? 92 : 64) : (isMobileLayout() ? 58 : 36);
+  if (!isMobileLayout() && activeMobileSheet !== null) {
+    openMobileSheet(null);
+  }
+}
+
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
 
 let lastTime = performance.now();
 let hudTick = 0;
